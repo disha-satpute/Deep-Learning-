@@ -1,0 +1,268 @@
+{
+  "name": "Stock Prediction Agent - LSTM + WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9-16 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule (Market Hours)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// List of tickers to monitor\nconst tickers = ['AAPL', 'MSFT', 'GOOGL', 'TSLA', 'NVDA'];\n\nreturn tickers.map(ticker => ({\n  json: { ticker: ticker }\n}));"
+      },
+      "id": "set-tickers",
+      "name": "Set Tickers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "loop-tickers",
+      "name": "Loop Over Tickers",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/predict",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"ticker\": \"{{ $json.ticker }}\",\n  \"notify\": false\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "call-lstm-api",
+      "name": "Call LSTM Prediction API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "signal-check",
+              "leftValue": "={{ $json.signal }}",
+              "rightValue": "HOLD",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "filter-signal",
+      "name": "IF Signal is BUY or SELL",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format WhatsApp message with emojis and structure\nconst data = $input.first().json;\n\nconst emoji = data.signal === 'BUY' ? '📈' : '📉';\nconst urgency = Math.abs(data.change_percent) > 5 ? '🚨 HIGH CONFIDENCE' : '⚠️ MODERATE';\n\nconst message = `${emoji} *Stock Alert: ${data.ticker}*\\n\\n` +\n  `${urgency}\\n` +\n  `Signal: *${data.signal}*\\n` +\n  `Current: $${data.current_price}\\n` +\n  `Predicted: $${data.predicted_price}\\n` +\n  `Expected Move: ${data.change_percent}%\\n\\n` +\n  `_Generated: ${new Date().toLocaleString()}_\\n` +\n  `_Educational only. Not financial advice._`;\n\nreturn [{\n  json: {\n    ...data,\n    whatsapp_message: message\n  }\n}];"
+      },
+      "id": "format-message",
+      "name": "Format WhatsApp Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 200]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "from": "whatsapp:+14155238886",
+        "to": "=whatsapp:+91XXXXXXXXXX",
+        "message": "={{ $json.whatsapp_message }}",
+        "options": {}
+      },
+      "id": "send-whatsapp",
+      "name": "Send WhatsApp via Twilio",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [1560, 200],
+      "credentials": {
+        "twilioApi": {
+          "id": "twilio-credentials",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log HOLD signals for history (optional)\nconst data = $input.first().json;\nconsole.log(`HOLD signal logged for ${data.ticker} at ${new Date().toISOString()}`);\nreturn [{ json: data }];"
+      },
+      "id": "log-hold",
+      "name": "Log HOLD Signal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1340, 400]
+    },
+    {
+      "parameters": {
+        "content": "## 📊 Stock Prediction Agent\n\n**Flow:**\n1. Runs hourly during market hours (9 AM - 4 PM, Mon-Fri)\n2. Loops through watchlist tickers\n3. Calls LSTM FastAPI for each ticker\n4. Filters BUY/SELL signals (skips HOLD)\n5. Sends formatted WhatsApp alert via Twilio\n\n**Before running:**\n- Start FastAPI: `uvicorn stock_agent:api --port 8000`\n- Configure Twilio credentials in n8n\n- Update phone number in Twilio node",
+        "height": 280,
+        "width": 380,
+        "color": 5
+      },
+      "id": "sticky-note",
+      "name": "Documentation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, 520]
+    }
+  ],
+  "connections": {
+    "Schedule (Market Hours)": {
+      "main": [
+        [
+          {
+            "node": "Set Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Tickers": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Tickers": {
+      "main": [
+        [
+          {
+            "node": "Call LSTM Prediction API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call LSTM Prediction API": {
+      "main": [
+        [
+          {
+            "node": "IF Signal is BUY or SELL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Signal is BUY or SELL": {
+      "main": [
+        [
+          {
+            "node": "Format WhatsApp Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log HOLD Signal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format WhatsApp Message": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp via Twilio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp via Twilio": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log HOLD Signal": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "stock-prediction"
+    },
+    {
+      "name": "lstm"
+    },
+    {
+      "name": "whatsapp"
+    }
+  ]
+}

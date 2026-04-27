@@ -1,0 +1,16 @@
+Artificial intelligence is transforming software engineering and daily life.
+Machine learning models can identify patterns from sequence data.
+Long short term memory networks are useful for language and time series tasks.
+The model learns context from previous tokens and predicts likely next tokens.
+Deep learning projects require clean data preprocessing and strong evaluation.
+Sequence prediction systems can be deployed with an API for real-time use.
+Students should understand model architecture and mathematical intuition.
+Input gates decide what new information enters the memory cell.
+Forget gates remove irrelevant context from the previous cell state.
+Output gates control what hidden representation is exposed at each step.
+The cell state carries long-term information through time.
+The hidden state captures short-term context for immediate prediction.
+Training proceeds by minimizing cross-entropy loss with backpropagation through time.
+This assignment demonstrates practical machine learning and deployment skills.
+FastAPI provides production-style endpoints for inference and validation.
+The project should include reproducible training, testing, and documentation.

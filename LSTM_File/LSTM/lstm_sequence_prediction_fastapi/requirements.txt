@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+numpy<2
+pandas
+tensorflow
+scikit-learn
+nltk
+joblib
+requests
+pytest
+httpx

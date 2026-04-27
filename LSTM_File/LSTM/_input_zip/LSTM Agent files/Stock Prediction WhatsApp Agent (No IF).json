@@ -1,0 +1,130 @@
+{
+  "name": "Stock Prediction WhatsApp Agent (No IF)",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5,
+              "unit": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "37dd35bf-0491-4fd0-b9ca-7228e4e7e69a",
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://192.168.1.3:8508/predict?symbol=RELIANCE",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "93d3cde0-9a47-4c47-afc1-99072f6f2cd5",
+      "name": "Get Prediction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        208,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst raw = typeof item === 'string'\n  ? item\n  : (item.data ?? item.body ?? item);\n\nif (raw === undefined || raw === null || raw === '') {\n  return [{ json: { error: 'Empty response from API', signal: 'NONE', symbol: 'UNKNOWN', prediction: 'N/A' } }];\n}\n\nif (typeof raw === 'object') {\n  const obj = { ...raw };\n  obj.signal = (obj.signal || 'NONE').toString().toUpperCase();\n  return [{ json: obj }];\n}\n\ntry {\n  const parsed = JSON.parse(raw);\n  parsed.signal = (parsed.signal || 'NONE').toString().toUpperCase();\n  return [{ json: parsed }];\n} catch (e) {\n  return [{\n    json: {\n      error: 'Invalid JSON from API',\n      raw_response: String(raw).slice(0, 500),\n      signal: 'NONE',\n      symbol: 'UNKNOWN',\n      prediction: 'N/A'\n    }\n  }];\n}"
+      },
+      "id": "aed2c797-41cd-4665-b236-e5f95fadcb74",
+      "name": "Parse JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "from": "whatsapp:+14155238886",
+        "to": "whatsapp:+919923640812",
+        "message": "📈 STOCK UPDATE\n\nSymbol: {{$json[\"symbol\"]}}\nPrediction: ₹{{$json[\"prediction\"]}}\nSignal: {{$json[\"signal\"]}}\n\nLast Updated: {{ $json[\"timestamp\"] ? DateTime.fromISO($json[\"timestamp\"]).setZone(\"Asia/Kolkata\").toFormat(\"dd LLL yyyy, hh:mm a\") : $now.setZone(\"Asia/Kolkata\").toFormat(\"dd LLL yyyy, hh:mm a\") }} IST",
+        "options": {}
+      },
+      "id": "d5920959-15a4-4c2b-90cb-3f3e5beb5319",
+      "name": "Send WhatsApp",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        608,
+        0
+      ],
+      "credentials": {
+        "twilioApi": {
+          "id": "v1k9G4zieGLNEZU1",
+          "name": "Twilio account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Prediction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Prediction": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0e928814-938a-4cf8-a8ab-ce14c1f87905",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "380f07e7ba5ac7c4f2c1e0a3111600bb5ca2f470e7db3e0960dd9c617c5bd4e8"
+  },
+  "id": "YMUM4njECNy5VFVU",
+  "tags": []
+}
